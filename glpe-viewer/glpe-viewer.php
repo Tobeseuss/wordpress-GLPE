@@ -3,7 +3,7 @@
  * Plugin Name: GLPE Viewer — Remote Page Display
  * Plugin URI: https://github.com/Tobeseuss/wordpress-GLPE
  * Description: نمایش سریع و امن صفحات وب دلخواه داخل سایت شما با کدگذاری کامل تبادلات، بازنویسی خودکار پیوندها، سبک بارگذاری کم‌مصرف و نوار ناوبری شناور. مناسب هاست‌های اشتراکی و رایگان.
- * Version: 7.6.1
+ * Version: 8.0.0
  * Author: Tobeseuss
  * License: MIT
  * Text Domain: glpe-viewer
@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
     exit; // Prevent direct access
 }
 
-define('GLPE_VERSION', '7.6.1');
+define('GLPE_VERSION', '8.0.0');
 define('GLPE_DIR', plugin_dir_path(__FILE__));
 define('GLPE_URL', plugin_dir_url(__FILE__));
 
@@ -102,6 +102,15 @@ if (file_exists(GLPE_DIR . 'includes/VbSandbox.php')) {
 // siblings — a missing file only disables the download module.
 if (file_exists(GLPE_DIR . 'includes/VbDl.php')) {
     require_once GLPE_DIR . 'includes/VbDl.php';
+}
+// v8.0.0 — Deflect: the peer-relay fetch transport. On hosts suspended for
+// the "PHP tunnel" signature, the fetches never touch the destination:
+// every exchange rides ordinary REST-shaped inter-node calls to the admin's
+// own peer nodes (another install of the plugin with the same network key).
+// Strict mode removes every direct outbound destination fetch. Guarded
+// include like its siblings — a missing file only removes the relay mode.
+if (file_exists(GLPE_DIR . 'includes/Deflect.php')) {
+    require_once GLPE_DIR . 'includes/Deflect.php';
 }
 // v7.5.0 — phone optimization note: the visitor-side surfaces (vb-sandbox.js
 // and vb-client.js) classify touch gestures locally and translate them into
@@ -213,6 +222,12 @@ class GLPE_Plugin {
         // Virtual-browser file downloads (v7.4.0).
         if (class_exists('GLPE_VbDl')) {
             add_action('admin_post_glpe_dl_purge', ['GLPE_VbDl', 'handlePurge']);
+        }
+        // Peer-relay fetch transport (v8.0.0): the peer-serving REST route
+        // plus the admin one-click peer health probe.
+        if (class_exists('GLPE_Deflect')) {
+            add_action('rest_api_init', ['GLPE_Deflect', 'registerRoutes']);
+            add_action('admin_post_glpe_df_ping', ['GLPE_Deflect', 'handlePing']);
         }
         // Host test for the virtual-browser settings page (v7.4.0):
         // measures the real hosting limits and auto-fills the recommended
@@ -556,6 +571,12 @@ class GLPE_Plugin {
         }
 
         try {
+            // v8.0.0 — in STRICT deflect mode the streaming fetchers stay
+            // off (they fetch the destination directly); the buffered
+            // deflected path serves the bytes through the peer relay — the
+            // host never opens a destination connection.
+            $deflectStrict = class_exists('GLPE_Deflect') && GLPE_Deflect::isStrict();
+
             // 6. Download tunnel (v7.4.0): a request the client marked as a
             //    file download (dl=1 — download-shaped links, the virtual
             //    browser's download flow) skips the buffered pipeline
@@ -564,7 +585,7 @@ class GLPE_Plugin {
             //    memory. Range requests (206) are relayed as-is, and the
             //    destination's own Content-Disposition/Content-Length
             //    reach the visitor's save dialog.
-            if ($method === 'GET' && isset($_GET['dl']) && $_GET['dl'] === '1') {
+            if ($method === 'GET' && isset($_GET['dl']) && $_GET['dl'] === '1' && !$deflectStrict) {
                 if ($engine->streamMediaRequest($targetUrl, $customHeaders)) {
                     exit;
                 }
@@ -575,7 +596,7 @@ class GLPE_Plugin {
             // Media targets (video/audio bytes) stream straight through:
             // buffering a full video in PHP memory would exhaust the server
             // and stall playback. Range requests (206) are relayed as-is.
-            if ($method === 'GET' && preg_match('#videoplayback|googlevideo\.com|\.m3u8(\?|$)|\.(mp4|webm|m4a|mp3|ts|ogg|flv)(\?|$)#i', $targetUrl)) {
+            if ($method === 'GET' && !$deflectStrict && preg_match('#videoplayback|googlevideo\.com|\.m3u8(\?|$)|\.(mp4|webm|m4a|mp3|ts|ogg|flv)(\?|$)#i', $targetUrl)) {
                 if ($engine->streamMediaRequest($targetUrl, $customHeaders)) {
                     exit;
                 }
@@ -594,7 +615,7 @@ class GLPE_Plugin {
             $acceptHdr = isset($customHeaders['accept']) ? strtolower((string)$customHeaders['accept']) : '';
             $isAppExchange = ($fetchDest !== '' && !in_array($fetchDest, ['document', 'iframe', 'frame'], true))
                 || strpos($acceptHdr, 'text/event-stream') !== false;
-            if ($isAppExchange && $engine->streamApiRequest($targetUrl, $method, $postData, $customHeaders)) {
+            if ($isAppExchange && !$deflectStrict && $engine->streamApiRequest($targetUrl, $method, $postData, $customHeaders)) {
                 exit;
             }
 
@@ -1261,6 +1282,15 @@ class GLPE_Plugin {
         register_setting('glpe_group', 'glpe_dl_retention', ['sanitize_callback' => [$this, 'sanitizeDlRetention']]);
         register_setting('glpe_group', 'glpe_dl_maxsize', ['sanitize_callback' => [$this, 'sanitizeDlMaxSize']]);
         register_setting('glpe_group', 'glpe_dl_quota', ['sanitize_callback' => [$this, 'sanitizeDlQuota']]);
+        // Peer-relay fetch transport (v8.0.0) — the main settings form owns
+        // both sides: requester (mode/peers/key/slice) and peer serve flag.
+        if (class_exists('GLPE_Deflect_Admin')) {
+            register_setting('glpe_group', 'glpe_deflect_mode', ['sanitize_callback' => ['GLPE_Deflect_Admin', 'sanitizeMode']]);
+            register_setting('glpe_group', 'glpe_deflect_peers', ['sanitize_callback' => ['GLPE_Deflect_Admin', 'sanitizePeers']]);
+            register_setting('glpe_group', 'glpe_deflect_netkey', ['sanitize_callback' => ['GLPE_Deflect_Admin', 'sanitizeNetkey']]);
+            register_setting('glpe_group', 'glpe_deflect_serve', ['sanitize_callback' => [$this, 'sanitizeFlag']]);
+            register_setting('glpe_group', 'glpe_deflect_slice', ['sanitize_callback' => ['GLPE_Deflect_Admin', 'sanitizeSlice']]);
+        }
     }
 
     public function sanitizeVbPort($value) {
@@ -1559,6 +1589,51 @@ class GLPE_Plugin {
                     </tr>
                 </table>
 
+                <h3 style="margin-top: 18px;">🔁 واگذاری واکشی به گره‌های همتا (Deflect)</h3>
+                <p style="font-size: 12.5px; color: #334155; line-height: 1.9; margin-top: 6px;">
+                    برای هاست‌هایی که به‌خاطر الگوی «تونل PHP» (واکشی‌های خروجی پی‌درپی به سایت‌های دلخواه) حساب کاربران را مسدود می‌کنند: در این حالت هاست شما هرگز مستقیم به مقصد وصل نمی‌شود — واکشی‌ها به‌صورت فراخوانی‌های REST معمولی بین سایت‌های وردپرسی، به گره‌های همتای خودتان (نصب دیگری از همین افزونه روی هاستی که واکشی مجاز است، با همین کلید شبکه) واگذار می‌شوند. حالت relay (سخت‌گیرانه) هیچ واکشی مستقیم انجام نمی‌دهد؛ حالت auto هنگام بی‌پاسخی گره‌ها به مسیر مستقیم برمی‌گردد. کوکی‌های نشست مقصد روی همین هاست می‌مانند و گره همتا بی‌حالت است.
+                </p>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row">حالت واگذاری <code style="direction:ltr;">deflect_mode</code></th>
+                        <td>
+                            <select name="glpe_deflect_mode" style="direction:ltr;">
+                                <option value="" <?php selected(get_option('glpe_deflect_mode', ''), ''); ?>>خاموش — واکشی مستقیم از خود هاست (پیش‌فرض؛ پس از به‌روزرسانی رفتار قبلی حفظ می‌شود)</option>
+                                <option value="auto" <?php selected(get_option('glpe_deflect_mode', ''), 'auto'); ?>>auto — ابتدا گره‌های همتا، با بازگشت به مسیر مستقیم اگر گره‌ها پاسخ ندادند</option>
+                                <option value="relay" <?php selected(get_option('glpe_deflect_mode', ''), 'relay'); ?>>relay — سخت‌گیرانه: هیچ واکشی مستقیم از مقصد؛ همه‌چیز از گره‌های همتا (ویژه هاست رایگانِ در خطر مسدودیت)</option>
+                            </select>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">گره‌های همتا <code style="direction:ltr;">deflect_peers</code></th>
+                        <td>
+                            <textarea name="glpe_deflect_peers" rows="4" cols="48" style="direction:ltr; font-family: monospace; width: 100%; max-width: 520px;" placeholder="https://node2.example.com"><?php echo esc_textarea((string)get_option('glpe_deflect_peers', '')); ?></textarea>
+                            <p style="font-size: 12px; color: #64748b; margin: 4px 0 0;">نشانی ریشهٔ سایت هر گره، هر کدام در یک خط (خط‌های با # توضیح‌اند). گره = نصب دیگری از همین افزونه با فعال بودن «پاسخ‌دهی به درخواست‌های واکشی» و همین کلید شبکه.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">کلید شبکه <code style="direction:ltr;">deflect_netkey</code></th>
+                        <td>
+                            <input type="password" name="glpe_deflect_netkey" value="<?php echo esc_attr((string)get_option('glpe_deflect_netkey', '')); ?>" style="direction:ltr; width: 100%; max-width: 520px;" autocomplete="new-password" />
+                            <p style="font-size: 12px; color: #64748b; margin: 4px 0 0;">حداقل ۱۶ نویسه — یک مقدار تصادفی یکسان روی همهٔ گره‌های گروه؛ تبادل‌ها با آن رمز می‌شوند و امضای HMAC و پنجرهٔ زمانی هر درخواست را می‌سازند. مثال ساخت: <?php echo esc_html(wp_generate_password(24, true, true)); ?> (هر بار تازه ساخته می‌شود — فقط نمونه است).</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">سقف هر تکه <code style="direction:ltr;">deflect_slice</code></th>
+                        <td><input type="number" min="256" max="4096" name="glpe_deflect_slice" value="<?php echo esc_attr((string)get_option('glpe_deflect_slice', '1024')); ?>" style="direction:ltr; width: 110px;" /> کیلوبایت (پیش‌فرض ۱۰۲۴) — پاسخ‌های بزرگ‌تر، تکه‌تکه با درخواست‌های خواندن معمولی منتقل می‌شوند</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">پاسخ‌دهی به درخواست‌های واکشی <code style="direction:ltr;">deflect_serve</code></th>
+                        <td>
+                            <label>
+                                <input type="hidden" name="glpe_deflect_serve" value="0">
+                                <input type="checkbox" name="glpe_deflect_serve" value="1" <?php checked(get_option('glpe_deflect_serve', '0'), '1'); ?> />
+                                این گره برای گره‌های دیگرِ همین گروه واکشی انجام می‌دهد (فعال کنید روی هاستی که واکشی آزاد است؛ کوکی‌های مقصد هرگز اینجا ذخیره نمی‌شوند — جرّهٔ موقت و بی‌حالت)
+                            </label>
+                        </td>
+                    </tr>
+                </table>
+
                 <h3 style="margin-top: 18px;">🖥️ مرورگر مجازی</h3>
                 <p style="font-size: 13px; line-height: 2; color: #334155; margin: 0;">
                     تمام تنظیمات، کارت‌های وضعیت و ابزارهای خودآزمایی مرورگر مجازی (موتور و سرویس، نشست‌ها، کش زیرمنبع‌ها، دانلود فایل‌ها و دکمهٔ تست هاست)
@@ -1571,11 +1646,63 @@ class GLPE_Plugin {
 
             <?php $this->renderVbPointerCard(); ?>
 
+            <?php $this->renderDeflectCard(); ?>
+
             <?php $this->renderAccessCard(); ?>
 
             <?php if (class_exists('GLPE_Diag_Api')) { GLPE_Diag_Api::renderCard(); } ?>
 
             <?php GLPE_Hub_Admin::renderRelayPointer(); ?>
+        </div>
+        <?php
+    }
+
+    /**
+     * Deflect status card (v8.0.0): requester state, peer health, the
+     * one-click probe and the live counters.
+     */
+    private function renderDeflectCard() {
+        if (!class_exists('GLPE_Deflect')) {
+            return;
+        }
+        $mode = GLPE_Deflect::mode();
+        $modeLabel = $mode === 'relay' ? 'سخت‌گیرانه (relay) — هیچ واکشی مستقیم' : ($mode === 'auto' ? 'خودکار (auto) — ابتدا گره‌های همتا' : 'خاموش — واکشی مستقیم از هاست');
+        $peers = GLPE_Deflect::peers();
+        $down = GLPE_Deflect::downPeers();
+        $stats = GLPE_Deflect::stats();
+        $keySet = GLPE_Deflect::netkey() !== '';
+        $serve = GLPE_Deflect::serve();
+        $configured = $keySet && count($peers) > 0;
+        $pingres = (isset($_GET['dfp']) && $_GET['dfp'] === '1') ? get_transient('glpe_df_pingres') : false;
+        ?>
+        <div style="background: #fff; border: 1px solid #ccd0d4; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+            <h3 style="margin-top: 0;">🔁 واگذاری واکشی — وضعیت زنده</h3>
+            <table class="widefat striped" style="max-width: 760px; direction:rtl; font-size: 12.5px;">
+                <tbody>
+                    <tr><td>حالت</td><td><b><?php echo esc_html($modeLabel); ?></b></td></tr>
+                    <tr><td>کلید شبکه</td><td><?php echo $keySet ? 'تنظیم شده است' : '<span style="color:#b91c1c;">تنظیم نشده — واگذاری غیرفعال است</span>'; ?></td></tr>
+                    <tr><td>گره‌های همتا</td><td><?php echo count($peers) > 0 ? esc_html(implode(' | ', $peers)) : '<span style="color:#b91c1c;">هیچ گره‌ای ثبت نشده</span>'; ?><?php if (count($down) > 0) { echo '<br><span style="color:#b45309;">فعلاً در دسترس نیست: ' . esc_html(implode('، ', $down)) . '</span>'; } ?></td></tr>
+                    <tr><td>نقش این گره</td><td><?php echo $serve ? 'واکش‌کنندهٔ همتا (فعال)' : 'فقط درخواست‌دهنده (پاسخ‌دهی خاموش)'; ?></td></tr>
+                    <tr><td>سقف هر تکه</td><td><?php echo esc_html(number_format_i18n(GLPE_Deflect::sliceBytes() / 1024)); ?> کیلوبایت</td></tr>
+                    <tr><td>شمارنده‌های زنده</td><td>واکشی‌ها: <?php echo (int)$stats['rides']; ?> — حجم: <?php echo esc_html(size_format(max(0, (int)$stats['bytes']), 1)); ?> — تکه‌ها: <?php echo (int)$stats['slices']; ?> — خطاها: <?php echo (int)$stats['fails']; ?></td></tr>
+                </tbody>
+            </table>
+            <?php if ($mode !== '' && !$configured) { ?>
+                <p style="color:#b91c1c; font-size:12.5px;"><b>توجه:</b> حالت واگذاری روشن است اما کلید یا گره‌ها کامل نیستند — در حالت relay این یعنی هیچ واکشی انجام نمی‌شود.</p>
+            <?php } ?>
+            <?php if (is_array($pingres) && count($pingres) > 0) { ?>
+                <h4 style="margin:14px 0 6px;">آخرین نتیجهٔ آزمایش گره‌ها:</h4>
+                <ul style="list-style:disc; margin:0 20px 6px; font-size:12.5px; direction:ltr; text-align:left;">
+                    <?php foreach ($pingres as $r) { ?><li><?php echo esc_html((string)$r); ?></li><?php } ?>
+                </ul>
+            <?php } ?>
+            <?php if ($keySet && count($peers) > 0) { ?>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="margin-top:10px;">
+                    <input type="hidden" name="action" value="glpe_df_ping" />
+                    <?php wp_nonce_field('glpe_df_ping'); ?>
+                    <button type="submit" class="button button-secondary">آزمایش سلامت گره‌ها (پینگ رمز‌گذاری‌شده)</button>
+                </form>
+            <?php } ?>
         </div>
         <?php
     }

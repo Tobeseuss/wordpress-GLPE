@@ -1070,6 +1070,18 @@ class GLPE_Engine {
             $headers['Cookie'] = $cookieHeader;
         }
 
+        // v8.0.0 — deflect transport FIRST: on a host that must never touch
+        // destinations (the free-hosting "PHP tunnel" suspension), the whole
+        // fetch rides the peer relay instead of any direct transport. Strict
+        // mode throws instead of ever falling through; auto mode falls back
+        // to the direct transports below only when the relay cannot answer.
+        if (class_exists('GLPE_Deflect') && GLPE_Deflect::mode() !== '') {
+            $deflected = GLPE_Deflect::ride($this, $targetUrl, $method, $postData, $headers);
+            if ($deflected !== null) {
+                return $deflected;
+            }
+        }
+
         // --- Primary transport: WordPress HTTP API ---
         if (function_exists('wp_remote_request')) {
             $sslVerify = function_exists('get_option') ? (get_option('glpe_ssl_verify', '1') === '1') : true;
@@ -1085,6 +1097,7 @@ class GLPE_Engine {
             $currentMethod = strtoupper($method);
             $currentBody   = ($currentMethod === 'POST') ? $postData : null;
             $result        = null;
+            $setCookieLines = [];
 
             for ($hop = 0; $hop < 6 && $result === null; $hop++) {
                 $hopHeaders = $this->hopHeaders($headers, $currentUrl, $currentMethod);
@@ -1136,6 +1149,7 @@ class GLPE_Engine {
                 if (isset($all['set-cookie'])) {
                     foreach ((array)$all['set-cookie'] as $line) {
                         $this->cookies->addCookieFromHeader($line, $currentUrl);
+                        $setCookieLines[] = ['u' => $currentUrl, 'c' => (string)$line];
                     }
                 }
                 $collected = [];
@@ -1170,6 +1184,7 @@ class GLPE_Engine {
                     'finalUrl'    => $currentUrl,
                     'headers'     => $collected,
                     'setCookie'   => $hadSetCookie,
+                    'setCookieLines' => $setCookieLines,
                 ];
             }
 
@@ -1199,6 +1214,7 @@ class GLPE_Engine {
             $currentMethod = strtoupper($method);
             $currentBody   = ($currentMethod === 'POST') ? $postData : null;
             $result        = null;
+            $setCookieLines = [];
 
             for ($hop = 0; $hop < 6 && $result === null; $hop++) {
                 $hopHeaders = $this->hopHeaders($headers, $currentUrl, $currentMethod);
@@ -1259,7 +1275,9 @@ class GLPE_Engine {
                 foreach ($lines as $line) {
                     if (stripos($line, 'Set-Cookie:') === 0) {
                         $hadSetCookie = true;
-                        $this->cookies->addCookieFromHeader(trim(substr($line, 11)), $currentUrl);
+                        $line = trim(substr($line, 11));
+                        $this->cookies->addCookieFromHeader($line, $currentUrl);
+                        $setCookieLines[] = ['u' => $currentUrl, 'c' => $line];
                         continue;
                     }
                     if (stripos($line, 'Location:') === 0) {
@@ -1302,6 +1320,7 @@ class GLPE_Engine {
                     'finalUrl'    => $currentUrl,
                     'headers'     => $collected,
                     'setCookie'   => $hadSetCookie,
+                    'setCookieLines' => $setCookieLines,
                 ];
             }
 
@@ -1346,13 +1365,16 @@ class GLPE_Engine {
         $status = 200;
         $contentType = 'text/html; charset=UTF-8';
         $collected = [];
+        $setCookieLines = [];
         if (isset($http_response_header)) {
             if (preg_match('#HTTP/\S+\s+(\d{3})#', $http_response_header[0], $m)) {
                 $status = (int)$m[1];
             }
             foreach ($http_response_header as $hdr) {
                 if (stripos($hdr, 'Set-Cookie:') === 0) {
-                    $this->cookies->addCookieFromHeader(trim(substr($hdr, 11)), $targetUrl);
+                    $line = trim(substr($hdr, 11));
+                    $this->cookies->addCookieFromHeader($line, $targetUrl);
+                    $setCookieLines[] = ['u' => $targetUrl, 'c' => $line];
                     continue;
                 }
                 if (stripos($hdr, 'Content-Type:') === 0) {
@@ -1374,6 +1396,7 @@ class GLPE_Engine {
             'body'        => $body,
             'finalUrl'    => $targetUrl,
             'headers'     => $collected,
+            'setCookieLines' => $setCookieLines,
         ];
     }
 

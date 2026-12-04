@@ -55,6 +55,16 @@ $glpe_options = [
     'glpe_dl_retention',
     'glpe_dl_maxsize',
     'glpe_dl_quota',
+    // Peer-relay fetch transport (v8.0.0) — requester options, the peer
+    // serve flag, rotation cursor, health bookkeeping and counters.
+    'glpe_deflect_mode',
+    'glpe_deflect_peers',
+    'glpe_deflect_netkey',
+    'glpe_deflect_serve',
+    'glpe_deflect_slice',
+    'glpe_deflect_rr',
+    'glpe_deflect_down',
+    'glpe_deflect_stats',
 ];
 
 // Virtual browser sandbox sessions: reap the live temporary environments
@@ -128,6 +138,23 @@ if (is_dir($glpe_diag_dir)) {
     }
     @rmdir($glpe_diag_dir);
 }
+
+// Peer-relay slice store (v8.0.0): a node that served fetches for its group
+// leaves nothing deferrable on the disk — the TTL'd slice files go too.
+$glpe_df_dir = wp_normalize_path(trailingslashit((string)wp_upload_dir()['basedir']) . 'glpe-deflect-tmp');
+if (is_dir($glpe_df_dir)) {
+    foreach ((array)scandir($glpe_df_dir) as $glpe_df_node) {
+        if ($glpe_df_node === '.' || $glpe_df_node === '..') {
+            continue;
+        }
+        $glpe_df_path = $glpe_df_dir . '/' . $glpe_df_node;
+        if (is_file($glpe_df_path)) {
+            @unlink($glpe_df_path);
+        }
+    }
+    @rmdir($glpe_df_dir);
+}
+delete_transient('glpe_df_pingres');
 
 // Subresource artifact cache (v7.3.0): every stored entry leaves the disk.
 $glpe_res_dir = wp_normalize_path(trailingslashit((string)wp_upload_dir()['basedir']) . 'glpe-res-cache');
