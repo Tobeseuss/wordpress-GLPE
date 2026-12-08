@@ -3,7 +3,7 @@
  * Plugin Name: GLPE Viewer — Remote Page Display
  * Plugin URI: https://github.com/Tobeseuss/wordpress-GLPE
  * Description: نمایش سریع و امن صفحات وب دلخواه داخل سایت شما با کدگذاری کامل تبادلات، بازنویسی خودکار پیوندها، سبک بارگذاری کم‌مصرف و نوار ناوبری شناور. مناسب هاست‌های اشتراکی و رایگان.
- * Version: 8.0.0
+ * Version: 8.1.0
  * Author: Tobeseuss
  * License: MIT
  * Text Domain: glpe-viewer
@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
     exit; // Prevent direct access
 }
 
-define('GLPE_VERSION', '8.0.0');
+define('GLPE_VERSION', '8.1.0');
 define('GLPE_DIR', plugin_dir_path(__FILE__));
 define('GLPE_URL', plugin_dir_url(__FILE__));
 
@@ -245,6 +245,18 @@ class GLPE_Plugin {
         // Enable/disable must reach the fast endpoint instantly — the endpoint
         // reads its enabled flag from the handoff file, not from the DB.
         add_action('update_option_glpe_hub_enabled', ['GLPE_Hub', 'syncNodeStore'], 10, 0);
+
+        // Deflect (v8.1.0): the standalone peer endpoint reads its network
+        // key / serve flag / slice cap from the handoff file — the same
+        // posture the hub endpoint uses. Admin hits and every option write
+        // that changes the payload re-sync it.
+        if (class_exists('GLPE_Deflect')) {
+            add_action('admin_init', ['GLPE_Deflect', 'maybeSyncNodeStore']);
+            add_action('update_option_glpe_deflect_serve', ['GLPE_Deflect', 'syncNodeStore'], 10, 0);
+            add_action('update_option_glpe_deflect_netkey', ['GLPE_Deflect', 'syncNodeStore'], 10, 0);
+            add_action('update_option_glpe_deflect_slice', ['GLPE_Deflect', 'syncNodeStore'], 10, 0);
+            add_action('update_option_glpe_ssl_verify', ['GLPE_Deflect', 'syncNodeStore'], 10, 0);
+        }
 
         // Remote-diagnostics API (v6.3.0): key management, card and handoff
         // sync. The endpoint itself (diag-endpoint.php) is fully standalone.
@@ -1608,7 +1620,7 @@ class GLPE_Plugin {
                         <th scope="row">گره‌های همتا <code style="direction:ltr;">deflect_peers</code></th>
                         <td>
                             <textarea name="glpe_deflect_peers" rows="4" cols="48" style="direction:ltr; font-family: monospace; width: 100%; max-width: 520px;" placeholder="https://node2.example.com"><?php echo esc_textarea((string)get_option('glpe_deflect_peers', '')); ?></textarea>
-                            <p style="font-size: 12px; color: #64748b; margin: 4px 0 0;">نشانی ریشهٔ سایت هر گره، هر کدام در یک خط (خط‌های با # توضیح‌اند). گره = نصب دیگری از همین افزونه با فعال بودن «پاسخ‌دهی به درخواست‌های واکشی» و همین کلید شبکه.</p>
+                            <p style="font-size: 12px; color: #64748b; margin: 4px 0 0;">هر گره در یک خط (خط‌های با # توضیح‌اند). دو شکل پذیرفته می‌شود: نشانی ریشهٔ سایت (گرهٔ وردپرسی دیگر با همین افزونه و همین کلید) یا نشانی کاملِ پایانهٔ سریع — فایل <code style="direction:ltr;">deflect-endpoint.php</code> همین نصب روی هاستِ دیگر (پاسخ‌گویی بدون بوت کامل وردپرس، میلی‌ثانیه‌ای) یا گرهٔ پایتونیِ بستهٔ کلاینت (<code style="direction:ltr;">hub-client/deflect_node.py</code> روی هر سرور با پایتون — بدون وردپرس اصلاً). خط‌های ریشه، مسیر REST معمولی را می‌گیرند؛ خط‌های دارای مسیر، عیناً همان‌گونه استفاده می‌شوند.</p>
                         </td>
                     </tr>
                     <tr>
@@ -1630,6 +1642,11 @@ class GLPE_Plugin {
                                 <input type="checkbox" name="glpe_deflect_serve" value="1" <?php checked(get_option('glpe_deflect_serve', '0'), '1'); ?> />
                                 این گره برای گره‌های دیگرِ همین گروه واکشی انجام می‌دهد (فعال کنید روی هاستی که واکشی آزاد است؛ کوکی‌های مقصد هرگز اینجا ذخیره نمی‌شوند — جرّهٔ موقت و بی‌حالت)
                             </label>
+                            <?php if (class_exists('GLPE_Deflect') && GLPE_Deflect::serve()) { $glpeFastUrl = GLPE_Deflect::fastEndpointUrl(); ?>
+                                <p style="font-size: 12px; color: #15803d; margin: 8px 0 0;">پایانهٔ سریع این گره فعال است — این نشانی را در فهرست «گره‌های همتا» سایر نصب‌ها وارد کنید (بدون بوت وردپرس پاسخ می‌دهد):</p>
+                                <p style="direction:ltr; text-align:left; font-family: monospace; font-size: 12px; background:#f1f5f9; padding:6px 10px; border-radius:6px; margin:6px 0 0; word-break:break-all;"><?php echo esc_html($glpeFastUrl); ?></p>
+                            <?php } ?>
+                            <p style="font-size: 12px; color: #64748b; margin: 8px 0 0;">می‌توانید به‌جای هاست وردپرسی دوم، یک سرور با پایتون را گره کنید: فایل <code style="direction:ltr;">hub-client/deflect_node.py</code> بستهٔ کلاینت را با کلید همین گروه و <code style="direction:ltr;">python3 deflect_node.py</code> اجرا کنید — همان پروتکل را بدون وردپرس و بدون PHP پاسخ می‌دهد و نشانی آن (host:port) را به‌صورت خط ریشه در فهرست همتاها بنویسید.</p>
                         </td>
                     </tr>
                 </table>
@@ -1683,6 +1700,9 @@ class GLPE_Plugin {
                     <tr><td>کلید شبکه</td><td><?php echo $keySet ? 'تنظیم شده است' : '<span style="color:#b91c1c;">تنظیم نشده — واگذاری غیرفعال است</span>'; ?></td></tr>
                     <tr><td>گره‌های همتا</td><td><?php echo count($peers) > 0 ? esc_html(implode(' | ', $peers)) : '<span style="color:#b91c1c;">هیچ گره‌ای ثبت نشده</span>'; ?><?php if (count($down) > 0) { echo '<br><span style="color:#b45309;">فعلاً در دسترس نیست: ' . esc_html(implode('، ', $down)) . '</span>'; } ?></td></tr>
                     <tr><td>نقش این گره</td><td><?php echo $serve ? 'واکش‌کنندهٔ همتا (فعال)' : 'فقط درخواست‌دهنده (پاسخ‌دهی خاموش)'; ?></td></tr>
+                    <?php if ($serve && class_exists('GLPE_Deflect') && GLPE_Deflect::fastEndpointUrl() !== '') { ?>
+                        <tr><td>پایانهٔ سریع این گره</td><td style="direction:ltr; text-align:left; font-family:monospace; font-size:11.5px; word-break:break-all;"><?php echo esc_html(GLPE_Deflect::fastEndpointUrl()); ?><br><span style="direction:rtl; font-family:inherit; font-size:12px;">(بدون بوت وردپرس پاسخ می‌دهد — در فهرست همتاهای نصب‌های دیگر وارد کنید؛ گرهٔ پایتونی: hub-client/deflect_node.py)</span></td></tr>
+                    <?php } ?>
                     <tr><td>سقف هر تکه</td><td><?php echo esc_html(number_format_i18n(GLPE_Deflect::sliceBytes() / 1024)); ?> کیلوبایت</td></tr>
                     <tr><td>شمارنده‌های زنده</td><td>واکشی‌ها: <?php echo (int)$stats['rides']; ?> — حجم: <?php echo esc_html(size_format(max(0, (int)$stats['bytes']), 1)); ?> — تکه‌ها: <?php echo (int)$stats['slices']; ?> — خطاها: <?php echo (int)$stats['fails']; ?></td></tr>
                 </tbody>

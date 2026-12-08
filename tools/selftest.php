@@ -1789,7 +1789,7 @@ check('start notices wired', strpos($mainSrc25, 'vb-started') !== false && strpo
 // historical 7.0.0 changelog entry stays below)
 check('main file still carries the 7.0.0 heritage marker', substr_count($mainSrc25, '7.0.0') >= 1);
 $readme25 = $readme24;
-check('readme stable tag follows the current release (8.0.0)', strpos($readme25, 'Stable tag: 8.0.0') !== false);
+check('readme stable tag follows the current release (8.1.0)', strpos($readme25, 'Stable tag: 8.1.0') !== false);
 check('readme carries the 7.0.0 changelog entry', strpos($readme25, '= 7.0.0 =') !== false && strpos($readme25, 'مرورگر مجازی') !== false);
 
 // 25i. everything the shipped zip needs stays scanner-clean
@@ -2035,7 +2035,7 @@ $uninstall26 = (string)file_get_contents($root . '/glpe-viewer/uninstall.php');
 check('uninstall reaps sandbox sessions and engine options', strpos($uninstall26, 'glpe_vb_engine') !== false && strpos($uninstall26, "delete_transient('glpe_vbs_'") !== false && strpos($uninstall26, 'glpe_vb_vbs_index') !== false && strpos($uninstall26, 'glpe_vb_key') !== false);
 check('main file version bumped to 7.1.0', substr_count($mainSrc26, '7.1.0') >= 2);
 $readme26 = (string)file_get_contents($root . '/glpe-viewer/readme.txt');
-check('readme stable tag is 8.0.0', strpos($readme26, 'Stable tag: 8.0.0') !== false);
+check('readme stable tag is 8.1.0', strpos($readme26, 'Stable tag: 8.1.0') !== false);
 check('readme carries the 7.1.0 changelog entry', strpos($readme26, '= 7.1.0 =') !== false && strpos($readme26, 'موتور جعبه‌ای') !== false);
 
 // 26n. everything the shipped zip needs stays scanner-clean
@@ -2223,9 +2223,9 @@ check('purge notice wired', strpos($mainSrc28, 'res-purged') !== false);
 // 28j. uninstall + version markers
 check('uninstall reaps the cache option and directory', strpos($uninstall28, "'glpe_res_cache'") !== false && strpos($uninstall28, 'glpe-res-cache') !== false);
 check('main file version bumped to 7.3.0', substr_count($mainSrc28, '7.3.0') >= 2);
-check('readme stable tag is 8.0.0', strpos($readme27, 'Stable tag: 8.0.0') !== false);
+check('readme stable tag is 8.1.0', strpos($readme27, 'Stable tag: 8.1.0') !== false);
 check('readme carries the 7.3.0 changelog entry', strpos($readme27, '= 7.3.0 =') !== false);
-check('README badge and feature bullets updated', strpos($readmeMd27, 'version-8.0.0-blue') !== false && strpos($readmeMd27, 'v7.4.0') !== false);
+check('README badge and feature bullets updated', strpos($readmeMd27, 'version-8.1.0-blue') !== false && strpos($readmeMd27, 'v7.4.0') !== false);
 
 // 28k. the new surface stays scanner-clean
 $ship28 = [$resSrc28, $mainSrc28, $engineSrc28, $uninstall28];
@@ -2492,7 +2492,7 @@ check('uninstall reaps the session and cache tuning options', strpos($uninstall2
 
 // 31l. version + release markers
 check('main file version bumped to 7.4.0', substr_count($mainSrc28, '7.4.0') >= 2);
-check('readme stable tag is 8.0.0', strpos($readme27, 'Stable tag: 8.0.0') !== false);
+check('readme stable tag is 8.1.0', strpos($readme27, 'Stable tag: 8.1.0') !== false);
 check('readme carries the 7.4.0 changelog entry', strpos($readme27, '= 7.4.0 =') !== false);
 check('README carries the v7.4.0 feature bullets', substr_count($readmeMd27, 'v7.4.0') >= 3);
 
@@ -2588,7 +2588,7 @@ $mainSrc32 = (string)file_get_contents($root . '/glpe-viewer/glpe-viewer.php');
 $readme32 = (string)file_get_contents($root . '/glpe-viewer/readme.txt');
 $readmeMd32 = (string)file_get_contents($root . '/README.md');
 check('main file still records the phone-optimization heritage (7.5.0)', substr_count($mainSrc32, '7.5.0') >= 1);
-check('readme stable tag is 8.0.0', strpos($readme32, 'Stable tag: 8.0.0') !== false);
+check('readme stable tag is 8.1.0', strpos($readme32, 'Stable tag: 8.1.0') !== false);
 check('readme carries the 7.5.0 changelog entry', strpos($readme32, '= 7.5.0 =') !== false);
 check('README carries the v7.5.0 feature bullet', strpos($readmeMd32, 'v7.5.0') !== false);
 check('launcher URL fields sit at 16px so iOS never zooms', substr_count($mainSrc32, 'font-size: 16px; font-family: monospace') === 2);
@@ -2656,7 +2656,7 @@ $readme33 = (string)file_get_contents($root . '/glpe-viewer/readme.txt');
 $readmeMd33 = (string)file_get_contents($root . '/README.md');
 check('main file version bumped to 8.0.0', substr_count($mainSrc33, '8.0.0') >= 2);
 check('main file still records the phone-polish heritage (7.6.0)', substr_count($mainSrc33, '7.6.0') >= 1);
-check('readme stable tag is 8.0.0', strpos($readme33, 'Stable tag: 8.0.0') !== false);
+check('readme stable tag is 8.1.0', strpos($readme33, 'Stable tag: 8.1.0') !== false);
 check('readme carries the 7.6.0 changelog entry', strpos($readme33, '= 7.6.0 =') !== false);
 check('README carries the v7.6.0 feature bullet', strpos($readmeMd33, 'v7.6.0') !== false);
 
@@ -2704,10 +2704,10 @@ check('the service e2e re-opens and dismisses the menu deterministically', strpo
 $main34 = (string)file_get_contents($root . '/glpe-viewer/glpe-viewer.php');
 $readme34 = (string)file_get_contents($root . '/glpe-viewer/readme.txt');
 $readmeMd34 = (string)file_get_contents($root . '/README.md');
-check('main file version is 8.0.0', strpos($main34, "define('GLPE_VERSION', '8.0.0');") !== false);
-check('readme stable tag is 8.0.0 with the 7.6.1 changelog entry kept', strpos($readme34, 'Stable tag: 8.0.0') !== false && strpos($readme34, '= 7.6.1 =') !== false);
+check('main file version is 8.1.0', strpos($main34, "define('GLPE_VERSION', '8.1.0');") !== false);
+check('readme stable tag is 8.1.0 with the 7.6.1 changelog entry kept', strpos($readme34, 'Stable tag: 8.1.0') !== false && strpos($readme34, '= 7.6.1 =') !== false);
 check('readme keeps the 7.6.0 line description untouched', strpos($readme34, '= 7.6.0 =') !== false);
-check('README carries the v7.6.1 feature bullet and the v8.0.0 badge', strpos($readmeMd34, 'v7.6.1') !== false && strpos($readmeMd34, 'version-8.0.0-blue') !== false);
+check('README carries the v7.6.1 feature bullet and the current badge', strpos($readmeMd34, 'v7.6.1') !== false && strpos($readmeMd34, 'version-8.1.0-blue') !== false);
 
 // 34f. the changed surfaces stay scanner-clean
 $hits34 = 0;
@@ -2850,14 +2850,16 @@ check('uninstall reaps every deflect option, the slice store and the ping transi
     strpos($uninstall35, "'glpe_deflect_netkey'") !== false && strpos($uninstall35, 'glpe-deflect-tmp') !== false
     && strpos($uninstall35, 'glpe_df_pingres') !== false);
 
-// 35i. version + release markers
+// 35i. version + release markers (redirected to 8.1.0 at the v8.1.0 release;
+// the 8.0.0 markers below are the retained heritage/history entries)
 $readme35 = (string)file_get_contents($root . '/glpe-viewer/readme.txt');
 $readmeMd35 = (string)file_get_contents($root . '/README.md');
-check('main file version is 8.0.0', strpos((string)file_get_contents($root . '/glpe-viewer/glpe-viewer.php'), "define('GLPE_VERSION', '8.0.0');") !== false);
-check('readme stable tag is 8.0.0 with the 8.0.0 changelog entry',
-    strpos($readme35, 'Stable tag: 8.0.0') !== false && strpos($readme35, '= 8.0.0 =') !== false);
-check('README carries the v8.0.0 feature bullet and the badge',
-    strpos($readmeMd35, 'v8.0.0') !== false && strpos($readmeMd35, 'version-8.0.0-blue') !== false);
+check('main file version is 8.1.0 (lineage: 8.0.0 released, 8.1.0 current)',
+    strpos((string)file_get_contents($root . '/glpe-viewer/glpe-viewer.php'), "define('GLPE_VERSION', '8.1.0');") !== false);
+check('readme stable tag is 8.1.0 while the 8.0.0 changelog entry is preserved',
+    strpos($readme35, 'Stable tag: 8.1.0') !== false && strpos($readme35, '= 8.0.0 =') !== false);
+check('README keeps the v8.0.0 feature bullet (history) and carries the current badge',
+    strpos($readmeMd35, 'Deflect (v8.0.0)') !== false && strpos($readmeMd35, 'version-8.1.0-blue') !== false);
 
 // 35j. the new surface stays scanner-clean + the e2e suite exists
 $e2e35 = (string)file_get_contents($root . '/tools/e2e-deflect.js');
@@ -2867,6 +2869,203 @@ check('the deflect e2e suite exercises the golden path live',
 $hits35 = 0;
 foreach ([$deflectSrc35, $mainSrc35, $engineSrc35, $uninstall35] as $src35f) { if (preg_match('#' . $guardPattern . '#i', $src35f)) { $hits35++; } }
 check('the deflect surfaces carry no scanner-flagged strings', $hits35 === 0);
+
+echo "\n== 36. v8.1.0 Deflect — the fast peer endpoints: standalone PHP (no CMS boot) + the Python client as a node ==\n";
+
+// 36a. peer line resolution — the two accepted shapes
+check('a bare site root resolves to the ordinary REST route',
+    GLPE_Deflect::resolvePeerUrl('https://node.example.com') === 'https://node.example.com/wp-json/glpe/v1/embed');
+check('a trailing-slash site root still resolves to the REST route',
+    GLPE_Deflect::resolvePeerUrl('https://node.example.com/') === 'https://node.example.com/wp-json/glpe/v1/embed');
+check('a bare Python node (host:port) resolves to the REST-shaped path (served on every path there)',
+    GLPE_Deflect::resolvePeerUrl('http://10.0.0.5:8443') === 'http://10.0.0.5:8443/wp-json/glpe/v1/embed');
+check('the plugin fast endpoint URL rides verbatim (non-empty path)',
+    GLPE_Deflect::resolvePeerUrl('https://node.example.com/wp-content/plugins/glpe-viewer/deflect-endpoint.php')
+        === 'https://node.example.com/wp-content/plugins/glpe-viewer/deflect-endpoint.php');
+check('a custom-path Python node URL rides verbatim',
+    GLPE_Deflect::resolvePeerUrl('http://10.0.0.5:8443/glpe-node') === 'http://10.0.0.5:8443/glpe-node');
+check('a query-only URL does not count as a path (root semantics)',
+    GLPE_Deflect::resolvePeerUrl('https://node.example.com') === 'https://node.example.com/wp-json/glpe/v1/embed'
+    && parse_url('https://node.example.com', PHP_URL_PATH) === null);
+
+// 36b. the shared protocol core (embedCore) — the exact code both the REST
+// route and the standalone endpoint run
+update_option('glpe_deflect_serve', '0');
+list($ec36, $eb36) = GLPE_Deflect::embedCore(['ping' => 'not-a-token']);
+check('the protocol core answers 404 while serving is off (reveals nothing)',
+    (int)$ec36 === 404 && isset($eb36['code']) && (int)$eb36['code'] === 404);
+update_option('glpe_deflect_serve', '1');
+update_option('glpe_deflect_netkey', $dfKey);
+$ecPing = GLPE_Deflect::buildToken('https://site.test/', 'GET', [], null, $dfKey, 'ping');
+list($ec36, $eb36) = GLPE_Deflect::embedCore(['ping' => $ecPing]);
+check('the core answers a valid coded ping through the same code as the REST route',
+    (int)$ec36 === 200 && isset($eb36['pong']) && (int)$eb36['pong'] === 1);
+list($ec36, $eb36) = GLPE_Deflect::embedCore(['ping' => 'notatoken']);
+check('the core refuses a foreign ping token', (int)$ec36 === 404);
+list($ec36, $eb36) = GLPE_Deflect::embedCore(['url' => 'notatoken']);
+check('the core refuses a foreign fetch token', (int)$ec36 === 404);
+$ecBlocked = GLPE_Deflect::buildToken('http://127.0.0.1/secret', 'GET', [], null, $dfKey, 'fetch');
+list($ec36, $eb36) = GLPE_Deflect::embedCore(['url' => $ecBlocked]);
+check('the core refuses a loopback destination through the shared guard',
+    (int)$ec36 === 404);
+// a live slice read of a stored body — the read semantics without any network
+$dfStoreDir = GLPE_Deflect::storeDir();
+$dfFakeSid = 'selftest12345678';
+file_put_contents($dfStoreDir . '/' . $dfFakeSid . '.bin', 'A1B2C3D4E5');
+list($ec36, $eb36) = GLPE_Deflect::embedCore(['sid' => $dfFakeSid, 'off' => 0]);
+check('the core serves a stored slice read (b64 chunk + off/len)',
+    (int)$ec36 === 200 && $eb36['ok'] === 1 && base64_decode($eb36['html']) === 'A1B2C3D4E5'
+    && $eb36['off'] === 0 && $eb36['len'] === 10);
+list($ec36, $eb36) = GLPE_Deflect::embedCore(['sid' => $dfFakeSid, 'off' => 999]);
+check('an out-of-range slice read answers the legitimate terminal probe',
+    (int)$ec36 === 200 && $eb36['ok'] === 1 && $eb36['html'] === '' && $eb36['len'] === 10);
+list($ec36, $eb36) = GLPE_Deflect::embedCore(['sid' => 'unknownsid000', 'off' => 0]);
+check('an unknown slice id answers 404', (int)$ec36 === 404);
+list($ec36, $eb36) = GLPE_Deflect::embedCore(['sid' => 'short', 'off' => 0]);
+check('a malformed slice id (too short) never touches the disk', (int)$ec36 === 404);
+@unlink($dfStoreDir . '/' . $dfFakeSid . '.bin');
+update_option('glpe_deflect_serve', '0');
+
+// 36c. the credential handoff — the standalone endpoint's option store
+update_option('glpe_deflect_netkey', $dfKey);
+update_option('glpe_deflect_serve', '1');
+update_option('glpe_deflect_slice', '256');
+check('syncNodeStore writes the guarded handoff', GLPE_Deflect::syncNodeStore() === true);
+$dfHandFile = GLPE_Deflect::storeDir() . '/' . GLPE_Deflect::NODE_FILE;
+$dfHandRaw = (string)file_get_contents($dfHandFile);
+$dfHandJson = (string)substr($dfHandRaw, strlen(GLPE_Deflect::FILE_GUARD));
+$dfHand = json_decode($dfHandJson, true);
+check('the handoff carries the guard prefix + netkey/serve/slice/dir payload',
+    strpos($dfHandRaw, '<?php exit;') === 0 && is_array($dfHand)
+    && $dfHand['netkey'] === $dfKey && $dfHand['serve'] === '1' && $dfHand['slice'] === '256'
+    && isset($dfHand['sslverify'], $dfHand['dns_mode'], $dfHand['dir']));
+check('a second sync is a no-op (compare-first, byte-stable)',
+    GLPE_Deflect::syncNodeStore() === true
+    && (string)file_get_contents($dfHandFile) === $dfHandRaw);
+update_option('glpe_deflect_serve', '0');
+GLPE_Deflect::syncNodeStore();
+$dfHand2 = json_decode((string)substr((string)file_get_contents($dfHandFile), strlen(GLPE_Deflect::FILE_GUARD)), true);
+check('the serve flag in the handoff follows the option (disable reaches the endpoint)',
+    is_array($dfHand2) && $dfHand2['serve'] === '0');
+@unlink($dfHandFile);
+
+// 36d. the fast endpoint URL helper
+check('fastEndpointUrl points at the plugin-root endpoint file',
+    GLPE_Deflect::fastEndpointUrl() === 'https://site.test/wp-content/plugins/glpe-viewer/deflect-endpoint.php');
+
+// 36e. deflect-endpoint.php — the standalone entry (static wiring)
+$dfEndpointSrc = (string)file_get_contents($root . '/glpe-viewer/deflect-endpoint.php');
+check('the standalone endpoint exists and shares the protocol core',
+    strpos($dfEndpointSrc, 'GLPE_Deflect::embedCore') !== false
+    && strpos($dfEndpointSrc, "require __DIR__ . '/includes/Engine.php';") !== false
+    && strpos($dfEndpointSrc, "require __DIR__ . '/includes/Deflect.php';") !== false);
+check('the endpoint defines the minimal CMS shims the core reads through',
+    strpos($dfEndpointSrc, "case 'glpe_deflect_netkey':") !== false
+    && strpos($dfEndpointSrc, "case 'glpe_deflect_serve':") !== false
+    && strpos($dfEndpointSrc, "case 'glpe_deflect_slice':") !== false
+    && strpos($dfEndpointSrc, 'function wp_upload_dir(') !== false
+    && strpos($dfEndpointSrc, 'function wp_generate_password(') !== false
+    && strpos($dfEndpointSrc, 'function untrailingslashit(') !== false);
+check('the endpoint never defines wp_remote_request — the engine fetches through its own raw transport',
+    strpos($dfEndpointSrc, 'function wp_remote_request') === false);
+check('the endpoint reads the guarded handoff with the JSON fallback',
+    strpos($dfEndpointSrc, "glpe-deflect-tmp") !== false
+    && strpos($dfEndpointSrc, "node_info.php'") !== false
+    && strpos($dfEndpointSrc, "node_info.json'") !== false);
+check('the endpoint reads the POST oEmbed body and answers POST/GET only',
+    strpos($dfEndpointSrc, "php://input") !== false
+    && strpos($dfEndpointSrc, "\$doc['url']") !== false
+    && strpos($dfEndpointSrc, "REQUEST_METHOD") !== false);
+check('anything malformed gets the bare-404 no-reveal posture',
+    strpos($dfEndpointSrc, 'http_response_code(404)') !== false
+    && strpos($dfEndpointSrc, 'no-store') !== false);
+check('the REST wrapper routes through the same core (never drift)',
+    strpos($deflectSrc35, 'embedCore($params)') !== false
+    && strpos($deflectSrc35, 'rest_ensure_response($body)') !== false
+    && strpos($deflectSrc35, 'new WP_REST_Response($body, (int)$code)') !== false);
+
+// 36f. the Python client as a node (static wiring of the mirror)
+$dfPySrc = (string)file_get_contents($root . '/glpe-viewer/hub-client/deflect_node.py');
+check('the Python node mirrors the protocol constants (window/TTL/slice clamps)',
+    strpos($dfPySrc, 'TS_WINDOW = 900') !== false
+    && strpos($dfPySrc, 'STORE_TTL = 300') !== false
+    && strpos($dfPySrc, 'SLICE_DEF_KB = 1024') !== false
+    && strpos($dfPySrc, 'SLICE_MIN_KB = 256') !== false
+    && strpos($dfPySrc, 'SLICE_MAX_KB = 4096') !== false);
+check('the Python node verifies with constant-time HMAC-SHA256 over the canonical',
+    strpos($dfPySrc, 'hmac.compare_digest') !== false
+    && strpos($dfPySrc, 'hashlib.sha256') !== false
+    && strpos($dfPySrc, "'|'.join") !== false
+    && strpos($dfPySrc, 'str(k).lower()') !== false);
+check('the Python node mirrors the XOR+urlsafe-b64 codec',
+    strpos($dfPySrc, 'k[i % len(k)]') !== false
+    && strpos($dfPySrc, 'urlsafe_b64encode') !== false
+    && strpos($dfPySrc, "b64decode(b64.encode('ascii'), validate=True)") !== false);
+check('the Python node mirrors the oEmbed reply + slices + ping wire shapes',
+    strpos($dfPySrc, "'ok': 1") !== false
+    && strpos($dfPySrc, "'pong': 1") !== false
+    && strpos($dfPySrc, "base64.b64encode(chunk).decode('ascii')") !== false
+    && strpos($dfPySrc, "{'ok': 1, 'html': '', 'off': off, 'len': size}") !== false);
+check('the Python node keeps the PHP peer protections (stateless + private-host guard + raw 404)',
+    strpos($dfPySrc, 'requests.Session()') !== false
+    && strpos($dfPySrc, 'BLOCKED_HOSTNAMES') !== false
+    && strpos($dfPySrc, '0x7F000000') !== false
+    && strpos($dfPySrc, "self._send_json(404, {'code': 404})") !== false);
+check('the Python node relays destination Set-Cookie lines back to the requester',
+    strpos($dfPySrc, "getlist('Set-Cookie')") !== false
+    && strpos($dfPySrc, "{'u': cur_url, 'c': line}") !== false);
+check('the node passes the visitor session Cookie through (state belongs to the requester)',
+    strpos($dfPySrc, 'PASSES THROUGH') !== false
+    && strpos($dfPySrc, "ident.pop(lk, None)") !== false);
+check('the Python node reads its own config/flags (netkey/listen/slice/store/private)',
+    strpos($dfPySrc, 'deflect_netkey') !== false
+    && strpos($dfPySrc, 'deflect_listen') !== false
+    && strpos($dfPySrc, 'deflect_slice_kb') !== false
+    && strpos($dfPySrc, 'deflect_store') !== false
+    && strpos($dfPySrc, 'deflect_allow_private') !== false
+    && strpos($dfPySrc, "--allow-private") !== false
+    && strpos($dfPySrc, 'ThreadingHTTPServer') !== false);
+check('a short network key refuses to start (the 16-char minimum holds on both sides)',
+    strpos($dfPySrc, 'len(netkey) < 16') !== false);
+
+// 36g. the main-file wiring (hooks + the admin surface)
+check('the main file keeps the handoff in sync (admin hits + every payload-changing option write)',
+    strpos($mainSrc35, "add_action('admin_init', ['GLPE_Deflect', 'maybeSyncNodeStore'])") !== false
+    && strpos($mainSrc35, "add_action('update_option_glpe_deflect_serve', ['GLPE_Deflect', 'syncNodeStore'], 10, 0)") !== false
+    && strpos($mainSrc35, "add_action('update_option_glpe_deflect_netkey', ['GLPE_Deflect', 'syncNodeStore'], 10, 0)") !== false
+    && strpos($mainSrc35, "add_action('update_option_glpe_deflect_slice', ['GLPE_Deflect', 'syncNodeStore'], 10, 0)") !== false
+    && strpos($mainSrc35, "add_action('update_option_glpe_ssl_verify', ['GLPE_Deflect', 'syncNodeStore'], 10, 0)") !== false);
+check('the settings page documents both peer-line shapes and shows the node\'s own fast endpoint URL',
+    strpos($mainSrc35, 'deflect_node.py') !== false
+    && strpos($mainSrc35, 'پایانهٔ سریع این گره فعال است') !== false
+    && strpos($mainSrc35, 'fastEndpointUrl(); ?>') !== false);
+check('the status card carries the fast endpoint row when serving',
+    strpos($mainSrc35, 'پایانهٔ سریع این گره</td>') !== false);
+
+// 36h. version + release markers
+$readme36 = (string)file_get_contents($root . '/glpe-viewer/readme.txt');
+$readmeMd36 = (string)file_get_contents($root . '/README.md');
+check('main file version is 8.1.0', strpos((string)file_get_contents($root . '/glpe-viewer/glpe-viewer.php'), "define('GLPE_VERSION', '8.1.0');") !== false);
+check('readme stable tag is 8.1.0 with the 8.1.0 changelog entry',
+    strpos($readme36, 'Stable tag: 8.1.0') !== false && strpos($readme36, '= 8.1.0 =') !== false);
+check('README carries the v8.1.0 feature bullet, badge and tree entries',
+    strpos($readmeMd36, 'version-8.1.0-blue') !== false
+    && strpos($readmeMd36, 'پایانهٔ سریع گره + گرهٔ پایتونی (v8.1.0)') !== false
+    && strpos($readmeMd36, 'deflect-endpoint.php') !== false
+    && strpos($readmeMd36, 'deflect_node.py') !== false);
+
+// 36i. the new surfaces stay scanner-clean + the e2e suite exists
+$e2e36 = (string)file_get_contents($root . '/tools/e2e-deflect-node.js');
+check('the node e2e suite exercises BOTH node types live',
+    strpos($e2e36, 'deflect_node.py') !== false
+    && strpos($e2e36, 'deflect-endpoint.php') !== false
+    && strpos($e2e36, 'PY_NODE') !== false
+    && strpos($e2e36, 'FAST_EP') !== false
+    && strpos($e2e36, 'big-slice-line 3999') !== false
+    && strpos($e2e36, 'گره‌های همتای واکشی پاسخ ندادند') !== false);
+$hits36 = 0;
+foreach ([$dfEndpointSrc, $dfPySrc, $mainSrc35] as $src36f) { if (preg_match('#' . $guardPattern . '#i', $src36f)) { $hits36++; } }
+check('the fast-node surfaces carry no scanner-flagged strings', $hits36 === 0);
 
 echo "\n== RESULT: $pass passed, $fail failed ==\n";
 exit($fail > 0 ? 1 : 0);

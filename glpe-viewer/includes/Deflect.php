@@ -58,6 +58,12 @@ class GLPE_Deflect {
     const RIDE_TIMEOUT = 30;   // seconds per inter-node request
     const DOWN_COOLDOWN = 300; // seconds a failing peer is skipped
 
+    const NODE_FILE = 'node_info.php'; // credential handoff for the fast endpoint
+    /** Every runtime file starts with these bytes: a direct web hit (even on
+     * servers that ignore deny-all .htaccess, like some nginx builds)
+     * executes an empty script instead of leaking the file contents. */
+    const FILE_GUARD = "<?php exit; ?>\n";
+
     /** Reentrancy guard: while THIS process serves a peer's fetch, the
      * peer-side engine must fetch directly — riding the relay from inside
      * a relay answer would loop a node into itself. */
@@ -117,6 +123,24 @@ class GLPE_Deflect {
         if ($kb < self::SLICE_MIN) { $kb = self::SLICE_MIN; }
         if ($kb > self::SLICE_MAX) { $kb = self::SLICE_MAX; }
         return $kb * 1024;
+    }
+
+    /** The inter-node endpoint a peer line points at. Two shapes are
+     * accepted in the peers list (v8.1.0):
+     *   - a bare site root (empty path) — the ordinary WordPress REST route
+     *     rides as before (full CMS boot on the peer side);
+     *   - a FULL endpoint URL (any non-empty path) — used verbatim: the
+     *     plugin's own standalone fast endpoint (deflect-endpoint.php, no
+     *     CMS boot) or a Python relay-core node, which answers the embed
+     *     protocol on every path. */
+    public static function resolvePeerUrl($peer) {
+        $peer = rtrim((string)$peer, '/');
+        $parts = parse_url($peer);
+        $path = isset($parts['path']) ? (string)$parts['path'] : '';
+        if ($path !== '' && $path !== '/') {
+            return $peer;
+        }
+        return $peer . self::PEER_PATH;
     }
 
     /** Engine hook gate: a ride needs mode + key + at least one live peer. */
@@ -277,6 +301,7 @@ class GLPE_Deflect {
      */
     private static function ridePeer($engine, $peer, $targetUrl, $method, $postData, $headers, $key) {
         $token = self::buildToken($targetUrl, $method, $headers, $postData, $key, 'fetch');
+        $endpoint = self::resolvePeerUrl($peer); // site root → REST route; full URL → verbatim
 
         $args = [
             'method'      => 'POST',
@@ -290,7 +315,7 @@ class GLPE_Deflect {
             // oEmbed field shape — the ordinary inter-site REST call body
             'body' => (string)json_encode(['url' => $token, 'format' => 'json']),
         ];
-        $resp = wp_remote_post($peer . self::PEER_PATH, $args);
+        $resp = wp_remote_post($endpoint, $args);
         if (is_wp_error($resp)) {
             return 'خطای اتصال به گره همتا: ' . (string)$resp->get_error_message();
         }
@@ -323,7 +348,7 @@ class GLPE_Deflect {
             $off    = strlen($raw);
             $slices = 0;
             while ($off < $len) {
-                $sresp = wp_remote_get($peer . self::PEER_PATH . '?' . http_build_query([
+                $sresp = wp_remote_get($endpoint . '?' . http_build_query([
                     'sid' => $sid, 'off' => $off, 'format' => 'json',
                 ]), [
                     'timeout'     => self::RIDE_TIMEOUT,
@@ -399,72 +424,96 @@ class GLPE_Deflect {
 
     /** REST entry — both the fetch POST and the slice GET land here. */
     public static function restEmbed($request) {
+        $params = [
+            'sid'  => $request->get_param('sid'),
+            'off'  => $request->get_param('off'),
+            'ping' => $request->get_param('ping'),
+            'url'  => $request->get_param('url'),
+        ];
+        list($code, $body) = self::embedCore($params);
+        if ((int)$code === 200) {
+            return rest_ensure_response($body);
+        }
+        return new WP_REST_Response($body, (int)$code);
+    }
+
+    /**
+     * The peer protocol core — the exact same code answers through the
+     * WordPress REST route AND through the plugin's standalone fast
+     * endpoint (deflect-endpoint.php, no CMS boot), so the wire protocol
+     * can never drift between the two paths.
+     * @param array $params raw request params: sid/off (slice read), ping
+     *   (health probe), url (fetch ride)
+     * @return array [httpCode, bodyArray] — the body is a plain array; the
+     *   caller frames it as REST/JSON itself.
+     */
+    public static function embedCore(array $params) {
         $key = self::netkey();
         if ($key === '' || !self::serve()) {
-            return self::restNotFound();
+            return [404, ['code' => 404]];
         }
 
         // --- slice read: ?sid=<hex>&off=<n>&format=json -------------------
-        $sid = $request->get_param('sid');
+        $sid = isset($params['sid']) ? $params['sid'] : null;
         if (is_string($sid) && preg_match('/^[a-zA-Z0-9]{8,64}$/', $sid)) {
-            $off = (int)$request->get_param('off');
+            $off = (int)(isset($params['off']) ? $params['off'] : 0);
             if ($off < 0) { $off = 0; }
             $file = self::storeDir() . '/' . $sid . '.bin';
             if (!is_readable($file)) {
-                return self::restNotFound();
+                return [404, ['code' => 404]];
             }
             $len = (int)@filesize($file);
             if ($off >= $len) {
                 // an out-of-range read is a legitimate terminal probe
-                return rest_ensure_response(['ok' => 1, 'html' => '', 'off' => $off, 'len' => $len]);
+                return [200, ['ok' => 1, 'html' => '', 'off' => $off, 'len' => $len]];
             }
             $cap = min(self::sliceBytes(), max(1, $len - $off));
             $fp  = @fopen($file, 'rb');
             if (!$fp) {
-                return self::restNotFound();
+                return [404, ['code' => 404]];
             }
             @fseek($fp, $off);
             $chunk = (string)@fread($fp, $cap);
             @fclose($fp);
             self::reapStore();
-            return rest_ensure_response([
+            return [200, [
                 'ok'   => 1,
                 'html' => base64_encode($chunk),
                 'off'  => $off,
                 'len'  => $len,
-            ]);
+            ]];
         }
 
         // --- health probe: ?ping=<token> ----------------------------------
-        $ping = $request->get_param('ping');
+        $ping = isset($params['ping']) ? $params['ping'] : null;
         if (is_string($ping) && $ping !== '') {
             $env = self::verifyToken($ping, $key, 'ping');
             if ($env === null) {
-                return self::restNotFound();
+                return [404, ['code' => 404]];
             }
-            return rest_ensure_response(['ok' => 1, 'pong' => 1]);
+            return [200, ['ok' => 1, 'pong' => 1]];
         }
 
         // --- fetch ride: POST {url: <token>, format: json} -----------------
-        $token = $request->get_param('url');
+        $token = isset($params['url']) ? $params['url'] : null;
         if (!is_string($token) || $token === '') {
-            return self::restNotFound();
+            return [404, ['code' => 404]];
         }
         $env = self::verifyToken($token, $key, 'fetch');
         if ($env === null) {
-            return self::restNotFound();
+            return [404, ['code' => 404]];
         }
 
         // The peer protects itself exactly like the direct transports do:
         // no private/loopback destinations, no non-web schemes.
         $host = strtolower((string)parse_url((string)$env['u'], PHP_URL_HOST));
         if ($host === '' || self::isBlockedHostPublic($host)) {
-            return self::restNotFound();
+            return [404, ['code' => 404]];
         }
 
         $body = $env['b'] !== '' ? base64_decode($env['b'], true) : null;
         if ($body === false) {
-            return self::restNotFound();
+            return [404, ['code' => 404]];
         }
 
         try {
@@ -476,15 +525,15 @@ class GLPE_Deflect {
             $res = $peerEngine->executeRequest((string)$env['u'], $env['m'], ($env['m'] === 'POST' && $body !== null && $body !== '') ? $body : null, $env['h']);
         } catch (Exception $e) {
             self::$peerServing = false;
-            return rest_ensure_response([
+            return [200, [
                 'ok'  => 0,
                 'msg' => GLPE_Codec::encode($e->getMessage(), $key),
-            ]);
+            ]];
         }
         self::$peerServing = false;
 
         if (!is_array($res)) {
-            return self::restNotFound();
+            return [404, ['code' => 404]];
         }
 
         $rawBody  = isset($res['body']) ? (string)$res['body'] : '';
@@ -503,7 +552,7 @@ class GLPE_Deflect {
             if (@file_put_contents($dir . '/' . $sid . '.bin', $rawBody) === false) {
                 // store failed → the body cannot ride sliced; refuse the
                 // whole exchange rather than corrupt the response
-                return rest_ensure_response(['ok' => 0, 'msg' => GLPE_Codec::encode('ذخیرهٔ تکه روی گره همتا ممکن نشد', $key)]);
+                return [200, ['ok' => 0, 'msg' => GLPE_Codec::encode('ذخیرهٔ تکه روی گره همتا ممکن نشد', $key)]];
             }
         }
 
@@ -534,7 +583,7 @@ class GLPE_Deflect {
             $out['len'] = $len;
             $out['cap'] = $cap;
         }
-        return rest_ensure_response($out);
+        return [200, $out];
     }
 
     /** The public wrapper the route uses (Engine keeps its own instance copy). */
@@ -548,6 +597,51 @@ class GLPE_Deflect {
 
     private static function restNotFound() {
         return new WP_REST_Response(['code' => 404], 404);
+    }
+
+    // ------------------------------------------------------------------
+    // Credential handoff — the standalone fast endpoint (no CMS boot)
+    // ------------------------------------------------------------------
+
+    /** Writes/refreshes the node handoff file consumed by
+     * deflect-endpoint.php: the network key, the serve flag, the slice cap,
+     * the TLS posture and the uploads root. Cheap: content is compared
+     * first so repeated admin hits do not touch the disk. */
+    public static function syncNodeStore() {
+        $file    = self::storeDir() . '/' . self::NODE_FILE;
+        $basedir = untrailingslashit((string)wp_upload_dir()['basedir']);
+        $payload = (string)json_encode([
+            'netkey'    => self::netkey(),
+            'serve'     => self::serve() ? '1' : '0',
+            'slice'     => (string)get_option('glpe_deflect_slice', ''),
+            'sslverify' => (string)get_option('glpe_ssl_verify', '1') === '1' ? '1' : '0',
+            'dns_mode'  => (string)get_option('glpe_dns_mode', 'auto'),
+            'dir'       => $basedir,
+        ]);
+        $existing = @file_get_contents($file);
+        if ($existing !== false && substr((string)$existing, strlen(self::FILE_GUARD)) === $payload) {
+            return true;
+        }
+        return @file_put_contents($file, self::FILE_GUARD . $payload, LOCK_EX) !== false;
+    }
+
+    /** Re-syncs the handoff file on every admin hit and on every option
+     * write that changes its payload (wp-cli option updates fire the same
+     * hooks). syncNodeStore() compares the payload first and writes only
+     * on a real change. */
+    public static function maybeSyncNodeStore() {
+        return self::syncNodeStore();
+    }
+
+    /** The plugin's own fast peer endpoint — answers the embed protocol
+     * WITHOUT booting the CMS (tens of milliseconds instead of the
+     * 1-7 seconds a full CMS request costs). Other nodes may list this
+     * URL in their peers box verbatim. */
+    public static function fastEndpointUrl() {
+        if (!defined('GLPE_URL')) {
+            return '';
+        }
+        return untrailingslashit(GLPE_URL) . '/deflect-endpoint.php';
     }
 
     // ------------------------------------------------------------------
@@ -687,7 +781,7 @@ class GLPE_Deflect {
         if ($key !== '') {
             foreach (self::peers() as $peer) {
                 $token = self::buildToken(home_url('/'), 'GET', [], null, $key, 'ping');
-                $resp = wp_remote_get($peer . self::PEER_PATH . '?' . http_build_query([
+                $resp = wp_remote_get(self::resolvePeerUrl($peer) . '?' . http_build_query([
                     'ping' => $token, 'format' => 'json',
                 ]), ['timeout' => 12, 'redirection' => 0, 'sslverify' => get_option('glpe_ssl_verify', '1') === '1']);
                 if (is_wp_error($resp)) {
